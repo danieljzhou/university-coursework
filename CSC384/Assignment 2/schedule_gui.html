@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFL Schedule Center — CSC384</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #fafafa;
+  color: #111;
+  font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 28px 16px;
+}
+
+.header { text-align: center; margin-bottom: 24px; }
+.header .tag { font-size: 10px; letter-spacing: 3px; color: #999; font-weight: 500; }
+.header h1 { font-size: 20px; font-weight: 700; letter-spacing: 1px; margin-top: 4px; }
+
+.main { display: flex; gap: 20px; align-items: flex-start; max-width: 960px; width: 100%; }
+
+.schedule-area { flex: 1; min-width: 0; }
+
+.weeks-grid {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.week-card {
+  flex: 1;
+  min-width: 150px;
+  max-width: 200px;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.week-card .week-header {
+  background: #f5f5f5;
+  padding: 8px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #666;
+  letter-spacing: 2px;
+  border-bottom: 1px solid #e0e0e0;
+  text-align: center;
+}
+
+.week-card .matchup {
+  padding: 10px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.week-card .matchup:last-child { border-bottom: none; }
+
+.matchup .team { font-weight: 700; }
+.matchup .vs { color: #bbb; font-size: 10px; }
+
+.stats-bar {
+  margin-top: 14px;
+  text-align: center;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: #aaa;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: #bbb;
+  font-size: 13px;
+}
+
+.panel {
+  width: 220px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.panel-section {
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 14px;
+}
+
+.panel-section h2 {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: #999;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  border-bottom: 1px solid #f0f0f0;
+  padding-bottom: 6px;
+}
+
+label {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: #666;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+select, button {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  background: #fafafa;
+  color: #111;
+  border: 1px solid #ddd;
+  padding: 5px 8px;
+  outline: none;
+  width: 100%;
+  border-radius: 2px;
+}
+
+select:hover, button:hover { border-color: #999; }
+select:focus { border-color: #111; }
+
+.btn-row { display: flex; gap: 6px; margin-top: 4px; }
+.btn-row button { flex: 1; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; }
+
+button.primary { background: #111; color: #fff; border-color: #111; cursor: pointer; }
+button.primary:hover { background: #333; }
+button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.status-line {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: #666;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.status-line .val { color: #111; font-weight: 500; }
+
+.thinking { animation: blink 0.8s step-end infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+
+.legend {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: #aaa;
+  text-align: center;
+  margin-top: 20px;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.checkbox-row input { margin: 0; }
+.checkbox-row label { margin: 0; font-size: 11px; color: #666; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="tag">CSC384 — CONSTRAINT SATISFACTION</div>
+  <h1>NFL SCHEDULE CENTER</h1>
+</div>
+
+<div class="main">
+  <div class="schedule-area">
+    <div id="schedule-display" class="empty-state">Select a problem and click Solve</div>
+    <div class="stats-bar" id="stats-bar"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-section">
+      <h2>Configuration</h2>
+      <label>Problem <select id="problem-select"></select></label>
+      <label>Model <select id="model-select">
+        <option value="model_1">Model 1 (team only)</option>
+        <option value="model_2">Model 2 (team + path)</option>
+      </select></label>
+      <label>Propagator <select id="prop-select">
+        <option value="BT">Backtracking</option>
+        <option value="FC">Forward Checking</option>
+        <option value="GAC">GAC</option>
+      </select></label>
+      <div class="checkbox-row">
+        <input type="checkbox" id="mrv-check">
+        <label for="mrv-check">Use MRV ordering</label>
+      </div>
+      <div class="btn-row">
+        <button class="primary" id="solve-btn">Solve</button>
+        <button id="reset-btn">Reset</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h2>Status</h2>
+      <div class="status-line" id="status-text">Ready</div>
+    </div>
+
+    <div class="panel-section" id="problem-info-section">
+      <h2>Problem Info</h2>
+      <div class="status-line" id="problem-info"></div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">NFL scheduling uses constraint programming — the same algorithms you're implementing</div>
+
+<script>
+(function() {
+  let problems = [];
+  let teamColors = {};
+  let teamAbbrev = {};
+
+  const display = document.getElementById('schedule-display');
+  const statsBar = document.getElementById('stats-bar');
+  const statusText = document.getElementById('status-text');
+  const problemInfo = document.getElementById('problem-info');
+  const problemSelect = document.getElementById('problem-select');
+  const modelSelect = document.getElementById('model-select');
+  const propSelect = document.getElementById('prop-select');
+  const mrvCheck = document.getElementById('mrv-check');
+  const solveBtn = document.getElementById('solve-btn');
+  const resetBtn = document.getElementById('reset-btn');
+
+  async function apiGet(url) { return (await fetch(url)).json(); }
+  async function apiPost(url, body) {
+    return (await fetch(url, {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body),
+    })).json();
+  }
+
+  function getColor(team) { return teamColors[team] || '#333'; }
+  function getAbbrev(team) { return teamAbbrev[team] || team.substring(0, 3).toUpperCase(); }
+
+  function renderSchedule(schedule) {
+    let html = '<div class="weeks-grid">';
+    for (const week of schedule) {
+      html += '<div class="week-card">';
+      html += `<div class="week-header">WEEK ${week.week}</div>`;
+      for (const game of week.games) {
+        const c1 = getColor(game.team1);
+        const c2 = getColor(game.team2);
+        const a1 = getAbbrev(game.team1);
+        const a2 = getAbbrev(game.team2);
+        html += `<div class="matchup">
+          <span class="team" style="color:${c1}">${a1}</span>
+          <span class="vs">vs</span>
+          <span class="team" style="color:${c2}">${a2}</span>
+        </div>`;
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+    display.innerHTML = html;
+  }
+
+  function updateProblemInfo() {
+    const idx = parseInt(problemSelect.value) || 0;
+    const p = problems[idx];
+    if (!p) return;
+    const teams = p.teams.map(t => getAbbrev(t)).join(', ');
+    let info = `Teams: ${teams}\nWeeks: ${p.weeks}, ${p.games_per_week} games/week\nTotal games: ${p.num_games}`;
+    if (p.divisions.length > 1) {
+      info += '\nDivisions:';
+      p.divisions.forEach((div, i) => {
+        info += `\n  Div ${i+1}: ${div.map(t => getAbbrev(t)).join(', ')}`;
+      });
+    } else {
+      info += `\n1 division (all teams play twice)`;
+    }
+    if (p.fixed.length > 0) {
+      info += '\nFixed: ' + p.fixed.map(f => `${getAbbrev(f[0])}-${getAbbrev(f[1])} Wk${f[2]}`).join(', ');
+    }
+    if (p.ordering.length > 0) {
+      info += '\nOrder: ' + p.ordering.map(o => `${getAbbrev(o[0])}-${getAbbrev(o[1])} ${o[2]} ${getAbbrev(o[3])}-${getAbbrev(o[4])}`).join(', ');
+    }
+    problemInfo.textContent = info;
+  }
+
+  solveBtn.addEventListener('click', async () => {
+    solveBtn.disabled = true;
+    statusText.textContent = 'Solving\u2026';
+    statusText.classList.add('thinking');
+    statsBar.textContent = '';
+    display.innerHTML = '<div class="empty-state">Solving\u2026</div>';
+
+    try {
+      const result = await apiPost('/api/solve', {
+        problem: parseInt(problemSelect.value),
+        model: modelSelect.value,
+        propagator: propSelect.value,
+        mrv: mrvCheck.checked,
+      });
+
+      statusText.classList.remove('thinking');
+
+      if (result.schedule) {
+        renderSchedule(result.schedule);
+        const s = result.stats;
+        statusText.innerHTML =
+          `Schedule found\n` +
+          `Games: <span class="val">${s.total_games}</span>\n` +
+          `Weeks used: <span class="val">${s.weeks_used}</span>\n` +
+          `Decisions: <span class="val">${s.decisions}</span>\n` +
+          `Prunings: <span class="val">${s.prunings}</span>\n` +
+          `Time: <span class="val">${s.time}s</span>`;
+        if (s.violations && s.violations.length > 0) {
+          statusText.innerHTML += `\n<span style="color:#c00;font-weight:bold">⚠ ${s.violations.length} violation(s):</span>\n` +
+            s.violations.map(v => `<span style="color:#c00">• ${v}</span>`).join('\n');
+          statsBar.textContent = `⚠ ${s.violations.length} violation(s) · ${s.decisions} decisions · ${s.time}s`;
+        } else {
+          statusText.innerHTML += `\n<span style="color:#080;font-weight:bold">✓ All constraints satisfied</span>`;
+          statsBar.textContent = `✓ Valid · ${s.decisions} decisions · ${s.prunings} prunings · ${s.time}s`;
+        }
+      } else {
+        display.innerHTML = '<div class="empty-state">No valid schedule found</div>';
+        statusText.innerHTML =
+          `No solution\n` +
+          `Decisions: <span class="val">${result.decisions || '?'}</span>\n` +
+          `Time: <span class="val">${result.time || '?'}s</span>`;
+        statsBar.textContent = '';
+      }
+    } catch (e) {
+      statusText.classList.remove('thinking');
+      statusText.textContent = 'Error: ' + e.message;
+      display.innerHTML = '<div class="empty-state">Error occurred</div>';
+    }
+
+    solveBtn.disabled = false;
+  });
+
+  resetBtn.addEventListener('click', () => {
+    display.innerHTML = '<div class="empty-state">Select a problem and click Solve</div>';
+    statsBar.textContent = '';
+    statusText.textContent = 'Ready';
+    statusText.classList.remove('thinking');
+  });
+
+  problemSelect.addEventListener('change', () => {
+    updateProblemInfo();
+    resetBtn.click();
+  });
+
+  async function init() {
+    try {
+      const [probs, info] = await Promise.all([apiGet('/api/problems'), apiGet('/api/team_info')]);
+      problems = probs;
+      teamColors = info.colors;
+      teamAbbrev = info.abbrev;
+
+      problemSelect.innerHTML = '';
+      for (const p of problems) {
+        const opt = document.createElement('option');
+        opt.value = p.index;
+        opt.textContent = `#${p.index} ${p.name}`;
+        problemSelect.appendChild(opt);
+      }
+      updateProblemInfo();
+    } catch (e) {
+      statusText.textContent = 'Connection failed. Is server running?';
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

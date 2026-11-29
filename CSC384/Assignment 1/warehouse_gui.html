@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Warehouse Operations Center — CSC384</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #FAFAFA;
+  --surface: #FFFFFF;
+  --ink: #1A1A1A;
+  --ink-light: #555;
+  --ink-faint: #999;
+  --line: #CCC;
+  --line-light: #E0E0E0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 32px 16px;
+}
+
+h1 {
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.subtitle {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.55rem;
+  color: var(--ink-faint);
+  letter-spacing: 0.2em;
+  margin-bottom: 24px;
+}
+
+.main-layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  max-width: 1000px;
+}
+
+.svg-wrap {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 16px;
+  flex-shrink: 0;
+}
+
+.svg-wrap svg {
+  display: block;
+  shape-rendering: crispEdges;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 230px;
+  max-width: 250px;
+}
+
+.panel-section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 14px;
+}
+
+.panel-section h2 {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.55rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  color: var(--ink-faint);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line-light);
+  padding-bottom: 6px;
+}
+
+label {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.6rem;
+  font-weight: 500;
+  color: var(--ink-light);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+select, input[type="number"], button {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.65rem;
+  font-weight: 500;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 5px 8px;
+  outline: none;
+  width: 100%;
+}
+
+select:hover, input:hover, button:hover { border-color: var(--ink-light); }
+select:focus, input:focus { border-color: var(--ink); }
+
+.btn-row { display: flex; gap: 6px; }
+.btn-row button { flex: 1; }
+
+button {
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  transition: background 0.1s, border-color 0.1s;
+}
+
+button:hover { background: var(--surface); border-color: var(--ink); }
+button:active { background: var(--line-light); }
+button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+button.primary:hover { background: #333; }
+
+.status-line {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--ink-light);
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.status-line .val { color: var(--ink); font-weight: 500; }
+
+.playback-controls { display: flex; gap: 4px; align-items: center; }
+.playback-controls button { width: 34px; padding: 4px 0; text-align: center; font-size: 0.65rem; }
+
+.step-display {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--ink-faint);
+  text-align: center;
+  margin-top: 6px;
+}
+
+.speed-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.speed-row span { font-family: 'DM Mono', monospace; font-size: 0.55rem; color: var(--ink-faint); }
+input[type="range"] { flex: 1; accent-color: var(--ink); height: 3px; }
+
+.legend {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.55rem;
+  color: var(--ink-faint);
+  text-align: center;
+  margin-top: 20px;
+}
+
+.thinking { animation: blink 0.8s step-end infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+</style>
+</head>
+<body>
+
+<h1>Warehouse Operations Center</h1>
+<div class="subtitle">CSC384 &mdash; Search Algorithm Visualizer</div>
+
+<div class="main-layout">
+  <div class="svg-wrap">
+    <svg id="grid" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+
+  <div class="panel">
+    <div class="panel-section">
+      <h2>Configuration</h2>
+      <label>Problem <select id="problem-select"></select></label>
+      <label>Algorithm
+        <select id="algo-select">
+          <option value="astar">A*</option>
+          <option value="gbfs">Greedy BFS</option>
+          <option value="ucs">UCS</option>
+          <option value="iterative_gbfs">Iterative GBFS</option>
+          <option value="iterative_astar">Iterative Weighted A*</option>
+        </select>
+      </label>
+      <label>Heuristic
+        <select id="heur-select">
+          <option value="zero">Zero</option>
+          <option value="manhattan">Manhattan</option>
+          <option value="alternate">Alternate</option>
+        </select>
+      </label>
+      <label id="weight-label" style="display:none">Weight <input type="number" id="weight-input" value="10" min="0" step="0.5"></label>
+      <label id="timebound-label" style="display:none">Timebound (s) <input type="number" id="timebound-input" value="8" min="1" step="1"></label>
+      <div class="btn-row">
+        <button class="primary" id="solve-btn">Solve</button>
+        <button id="reset-btn">Reset</button>
+      </div>
+    </div>
+    <div class="panel-section">
+      <h2>Status</h2>
+      <div class="status-line" id="status-text">Select a problem and click Solve</div>
+    </div>
+    <div class="panel-section">
+      <h2>Playback</h2>
+      <div class="playback-controls">
+        <button id="btn-first" disabled>&laquo;</button>
+        <button id="btn-prev" disabled>&lsaquo;</button>
+        <button id="btn-play" disabled>&#9654;</button>
+        <button id="btn-next" disabled>&rsaquo;</button>
+        <button id="btn-last" disabled>&raquo;</button>
+      </div>
+      <div class="step-display" id="step-display">Step 0 / 0</div>
+      <div class="speed-row">
+        <span>Speed</span>
+        <input type="range" id="speed-slider" min="1" max="10" value="5">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">&#9679; Robot &nbsp;&nbsp; &#9633; Pod &nbsp;&nbsp; - - Station &nbsp;&nbsp; &#9632; Delivered &nbsp;&nbsp; &#9679;+&#9633; Carrying</div>
+
+<script>
+(function() {
+  const CELL = 56;
+  const NS = 'http://www.w3.org/2000/svg';
+
+  const svg = document.getElementById('grid');
+  const problemSelect = document.getElementById('problem-select');
+  const algoSelect = document.getElementById('algo-select');
+  const heurSelect = document.getElementById('heur-select');
+  const weightInput = document.getElementById('weight-input');
+  const timeboundInput = document.getElementById('timebound-input');
+  const solveBtn = document.getElementById('solve-btn');
+  const resetBtn = document.getElementById('reset-btn');
+  const statusText = document.getElementById('status-text');
+  const stepDisplay = document.getElementById('step-display');
+  const speedSlider = document.getElementById('speed-slider');
+  const btnFirst = document.getElementById('btn-first');
+  const btnPrev = document.getElementById('btn-prev');
+  const btnPlay = document.getElementById('btn-play');
+  const btnNext = document.getElementById('btn-next');
+  const btnLast = document.getElementById('btn-last');
+
+  const weightLabel = document.getElementById('weight-label');
+  const timeboundLabel = document.getElementById('timebound-label');
+
+  function updateFieldVisibility() {
+    const algo = algoSelect.value;
+    const isAnytime = algo === 'iterative_gbfs' || algo === 'iterative_astar';
+    const isWeighted = algo === 'iterative_astar';
+    weightLabel.style.display = isWeighted ? '' : 'none';
+    timeboundLabel.style.display = isAnytime ? '' : 'none';
+  }
+
+  algoSelect.addEventListener('change', updateFieldVisibility);
+  updateFieldVisibility();
+
+  let problems = [];
+  let path = [];
+  let currentStep = 0;
+  let playing = false;
+  let playTimer = null;
+  let currentState = null;
+  let trailPositions = [];
+
+  // Animation state
+  let animating = false;
+  let animStart = 0;
+  let animDuration = 180;
+  let prevState = null;
+  let animFrame = null;
+
+  async function apiGet(url) { return (await fetch(url)).json(); }
+  async function apiPost(url, body) {
+    return (await fetch(url, {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body),
+    })).json();
+  }
+
+  function el(tag, attrs) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+    return e;
+  }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function resizeSvg(w, h) {
+    const totalW = w * CELL;
+    const totalH = h * CELL;
+    svg.setAttribute('width', totalW);
+    svg.setAttribute('height', totalH);
+    svg.setAttribute('viewBox', `0 0 ${totalW} ${totalH}`);
+  }
+
+  function render(timestamp) {
+    if (!currentState) return;
+    const s = currentState;
+    const w = s.width;
+    const h = s.height;
+
+    // Compute animation progress
+    let t = 1;
+    if (animating && timestamp !== undefined) {
+      t = Math.min((timestamp - animStart) / animDuration, 1);
+      // Ease in-out
+      t = t < 0.5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
+    }
+
+    svg.innerHTML = '';
+
+    // Defs for patterns
+    const defs = el('defs');
+
+    // Crosshatch pattern for walls
+    const wallPat = el('pattern', {id:'xhatch', width:'6', height:'6', patternUnits:'userSpaceOnUse'});
+    wallPat.appendChild(el('line', {x1:'0',y1:'0',x2:'6',y2:'6',stroke:'#BBB','stroke-width':'0.5'}));
+    wallPat.appendChild(el('line', {x1:'6',y1:'0',x2:'0',y2:'6',stroke:'#BBB','stroke-width':'0.5'}));
+    defs.appendChild(wallPat);
+    svg.appendChild(defs);
+
+    // Grid lines
+    for (let y = 0; y <= h; y++) {
+      svg.appendChild(el('line', {
+        x1:0, y1:y*CELL, x2:w*CELL, y2:y*CELL,
+        stroke:'#E0E0E0', 'stroke-width':'0.5'
+      }));
+    }
+    for (let x = 0; x <= w; x++) {
+      svg.appendChild(el('line', {
+        x1:x*CELL, y1:0, x2:x*CELL, y2:h*CELL,
+        stroke:'#E0E0E0', 'stroke-width':'0.5'
+      }));
+    }
+
+    // Stations — dashed rect + crosshair
+    for (const st of s.stations) {
+      const sx = st[0]*CELL, sy = st[1]*CELL;
+      const m = 4;
+      svg.appendChild(el('rect', {
+        x:sx+m, y:sy+m, width:CELL-m*2, height:CELL-m*2,
+        fill:'none', stroke:'#999', 'stroke-width':'1', 'stroke-dasharray':'4,3'
+      }));
+      const cx = sx+CELL/2, cy = sy+CELL/2;
+      svg.appendChild(el('line', {x1:cx-5,y1:cy,x2:cx+5,y2:cy, stroke:'#BBB','stroke-width':'0.5'}));
+      svg.appendChild(el('line', {x1:cx,y1:cy-5,x2:cx,y2:cy+5, stroke:'#BBB','stroke-width':'0.5'}));
+      svg.appendChild(el('circle', {cx:cx,cy:cy,r:'2', fill:'none',stroke:'#BBB','stroke-width':'0.5'}));
+    }
+
+    // Trail dots
+    for (const tp of trailPositions) {
+      svg.appendChild(el('circle', {
+        cx: tp[0]*CELL+CELL/2, cy: tp[1]*CELL+CELL/2, r:'2',
+        fill:'#DDD', stroke:'none'
+      }));
+    }
+
+    // Walls — crosshatch fill
+    for (const ob of s.obstacles) {
+      const ox = ob[0]*CELL, oy = ob[1]*CELL;
+      svg.appendChild(el('rect', {
+        x:ox+0.5, y:oy+0.5, width:CELL-1, height:CELL-1,
+        fill:'url(#xhatch)', stroke:'#AAA', 'stroke-width':'1'
+      }));
+    }
+
+    // Compute interpolated positions
+    const stationSet = new Set(s.stations.map(st => st[0]+','+st[1]));
+
+    // Pods
+    for (let i = 0; i < s.pods.length; i++) {
+      const pod = s.pods[i];
+      let px = pod[0], py = pod[1];
+
+      // Animate pod movement
+      if (t < 1 && prevState) {
+        const prevPodSet = new Set(prevState.pods.map(p=>p[0]+','+p[1]));
+        const curPodSet = new Set(s.pods.map(p=>p[0]+','+p[1]));
+        const removed = prevState.pods.filter(p=>!curPodSet.has(p[0]+','+p[1]));
+        const added = s.pods.filter(p=>!prevPodSet.has(p[0]+','+p[1]));
+        if (removed.length===1 && added.length===1 && added[0][0]===pod[0] && added[0][1]===pod[1]) {
+          px = lerp(removed[0][0], pod[0], t);
+          py = lerp(removed[0][1], pod[1], t);
+        }
+      }
+
+      const onStation = stationSet.has(pod[0]+','+pod[1]);
+      drawPod(px, py, onStation);
+    }
+
+    // Robots
+    const carrying = s.carrying || [];
+    for (let i = 0; i < s.robots.length; i++) {
+      const rob = s.robots[i];
+      let rx = rob[0], ry = rob[1];
+
+      if (t < 1 && prevState && i < prevState.robots.length) {
+        rx = lerp(prevState.robots[i][0], rob[0], t);
+        ry = lerp(prevState.robots[i][1], rob[1], t);
+      }
+
+      // Parse direction from action like "0 left", "0 pickup left", "0 carry right"
+      let dir = null;
+      const parts = (s.action||'').split(' ');
+      if (parts.length >= 2 && parseInt(parts[0]) === i) {
+        dir = parts[parts.length - 1]; // last word is always the direction (except "drop")
+        if (dir === 'drop') dir = null;
+      }
+
+      drawRobot(rx, ry, i, dir, carrying[i] || false);
+    }
+
+    if (animating && t < 1) {
+      animFrame = requestAnimationFrame(render);
+    } else {
+      animating = false;
+    }
+  }
+
+  function drawPod(gx, gy, onStation) {
+    const cx = gx*CELL + CELL/2;
+    const cy = gy*CELL + CELL/2;
+    const sz = 16;
+
+    if (onStation) {
+      // Filled square — delivered
+      svg.appendChild(el('rect', {
+        x:cx-sz/2, y:cy-sz/2, width:sz, height:sz, rx:'1.5',
+        fill:'#333', stroke:'#111', 'stroke-width':'1.5'
+      }));
+    } else {
+      // Outline square — in transit
+      svg.appendChild(el('rect', {
+        x:cx-sz/2, y:cy-sz/2, width:sz, height:sz, rx:'1.5',
+        fill:'none', stroke:'#444', 'stroke-width':'1.5'
+      }));
+      // Shelf lines
+      for (let j = 1; j <= 2; j++) {
+        const ly = cy - sz/2 + (sz * j)/3;
+        svg.appendChild(el('line', {
+          x1:cx-sz/2+2, y1:ly, x2:cx+sz/2-2, y2:ly,
+          stroke:'#BBB', 'stroke-width':'0.5'
+        }));
+      }
+    }
+  }
+
+  function drawRobot(gx, gy, index, direction, isCarrying) {
+    const cx = gx*CELL + CELL/2;
+
+    if (isCarrying) {
+      // SIDE VIEW: robot chassis (bottom) + pod shelf (top)
+      const botW = 28, botH = 14;  // robot chassis — wide, short
+      const topW = 22, topH = 12;  // pod shelf — narrower
+      const gap = 2;
+      const totalH = botH + gap + topH;
+      const baseY = gy*CELL + CELL/2 + totalH/2; // bottom of chassis
+
+      // Robot chassis (bottom block)
+      const botX = cx - botW/2;
+      const botY = baseY - botH;
+      svg.appendChild(el('rect', {
+        x:botX, y:botY, width:botW, height:botH, rx:'3',
+        fill:'#333', stroke:'#111', 'stroke-width':'1.5'
+      }));
+
+      // Pod shelf (top block)
+      const topX = cx - topW/2;
+      const topY = botY - gap - topH;
+      svg.appendChild(el('rect', {
+        x:topX, y:topY, width:topW, height:topH, rx:'2',
+        fill:'none', stroke:'#444', 'stroke-width':'1.5'
+      }));
+      // Shelf lines
+      for (let j = 1; j <= 2; j++) {
+        const ly = topY + (topH * j) / 3;
+        svg.appendChild(el('line', {
+          x1:topX+3, y1:ly, x2:topX+topW-3, y2:ly,
+          stroke:'#BBB', 'stroke-width':'0.5'
+        }));
+      }
+
+      // Label on chassis
+      const label = el('text', {
+        x:cx, y:botY + botH/2 + 1,
+        fill:'#FFF',
+        'font-family':'"DM Mono", monospace',
+        'font-size':'9', 'font-weight':'500',
+        'text-anchor':'middle', 'dominant-baseline':'central'
+      });
+      label.textContent = String.fromCharCode(65 + index);
+      svg.appendChild(label);
+
+    } else {
+      // NOT CARRYING: top-down view — circle with wheels
+      const robotCy = gy*CELL + CELL/2;
+      const r = 12;
+
+      svg.appendChild(el('circle', {
+        cx:cx, cy:robotCy, r:r,
+        fill:'#333', stroke:'#111', 'stroke-width':'1.5'
+      }));
+
+      if (direction) {
+        drawDirectionTick(cx, robotCy, r, direction);
+      }
+
+      const label = el('text', {
+        x:cx, y:robotCy+1,
+        fill:'#FFF',
+        'font-family':'"DM Mono", monospace',
+        'font-size':'10', 'font-weight':'500',
+        'text-anchor':'middle', 'dominant-baseline':'central'
+      });
+      label.textContent = String.fromCharCode(65 + index);
+      svg.appendChild(label);
+    }
+  }
+
+  function drawDirectionTick(cx, cy, r, direction) {
+    let dx=0, dy=0;
+    if (direction==='up') dy=-1;
+    else if (direction==='down') dy=1;
+    else if (direction==='left') dx=-1;
+    else if (direction==='right') dx=1;
+
+    const x1 = cx + dx*(r+1), y1 = cy + dy*(r+1);
+    const x2 = cx + dx*(r+6), y2 = cy + dy*(r+6);
+    svg.appendChild(el('line', {
+      x1:x1, y1:y1, x2:x2, y2:y2,
+      stroke:'#333', 'stroke-width':'1.5'
+    }));
+    const ax = cx + dx*(r+7), ay = cy + dy*(r+7);
+    const perpX = -dy, perpY = dx;
+    const bx = cx+dx*(r+3)+perpX*2.5, by = cy+dy*(r+3)+perpY*2.5;
+    const ex = cx+dx*(r+3)-perpX*2.5, ey = cy+dy*(r+3)-perpY*2.5;
+    svg.appendChild(el('polygon', {
+      points:`${ax},${ay} ${bx},${by} ${ex},${ey}`,
+      fill:'#333'
+    }));
+  }
+
+  // --- Playback ---
+
+  function updatePlaybackUI() {
+    const hasPath = path.length > 1;
+    btnFirst.disabled = !hasPath || currentStep === 0;
+    btnPrev.disabled = !hasPath || currentStep === 0;
+    btnNext.disabled = !hasPath || currentStep >= path.length - 1;
+    btnLast.disabled = !hasPath || currentStep >= path.length - 1;
+    btnPlay.disabled = !hasPath;
+    btnPlay.innerHTML = playing ? '&#9646;&#9646;' : '&#9654;';
+    stepDisplay.textContent = hasPath ? `Step ${currentStep} / ${path.length-1}` : 'Step 0 / 0';
+  }
+
+  function goToStep(step, animate) {
+    if (step < 0 || step >= path.length) return;
+    if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+
+    prevState = currentState;
+    currentStep = step;
+    currentState = path[step];
+
+    trailPositions = [];
+    for (let i = 0; i <= step; i++) {
+      for (const r of path[i].robots) trailPositions.push(r);
+    }
+
+    if (animate && prevState) {
+      animating = true;
+      animStart = performance.now();
+      animFrame = requestAnimationFrame(render);
+    } else {
+      animating = false;
+      render();
+    }
+    updatePlaybackUI();
+  }
+
+  function stopPlayback() {
+    playing = false;
+    if (playTimer) { clearInterval(playTimer); playTimer = null; }
+    updatePlaybackUI();
+  }
+
+  function startPlayback() {
+    if (path.length <= 1) return;
+    playing = true;
+    updatePlaybackUI();
+    playTimer = setInterval(() => {
+      if (currentStep >= path.length - 1) { stopPlayback(); return; }
+      goToStep(currentStep + 1, true);
+    }, 600 - (parseInt(speedSlider.value)-1)*55);
+  }
+
+  btnFirst.addEventListener('click', () => { stopPlayback(); goToStep(0, false); });
+  btnPrev.addEventListener('click', () => { stopPlayback(); goToStep(currentStep-1, true); });
+  btnNext.addEventListener('click', () => { stopPlayback(); goToStep(currentStep+1, true); });
+  btnLast.addEventListener('click', () => { stopPlayback(); goToStep(path.length-1, false); });
+  btnPlay.addEventListener('click', () => {
+    if (playing) stopPlayback();
+    else { if (currentStep >= path.length-1) goToStep(0, false); startPlayback(); }
+  });
+  speedSlider.addEventListener('input', () => { if (playing) { stopPlayback(); startPlayback(); } });
+
+  // --- Solve / Reset ---
+
+  solveBtn.addEventListener('click', async () => {
+    stopPlayback();
+    solveBtn.disabled = true;
+    statusText.textContent = 'Solving\u2026';
+    statusText.classList.add('thinking');
+
+    try {
+      const result = await apiPost('/api/solve', {
+        problem: parseInt(problemSelect.value),
+        algorithm: algoSelect.value,
+        heuristic: heurSelect.value,
+        weight: parseFloat(weightInput.value),
+        timebound: parseFloat(timeboundInput.value),
+      });
+      statusText.classList.remove('thinking');
+
+      if (result.path) {
+        path = result.path;
+        currentStep = 0;
+        currentState = path[0];
+        trailPositions = [];
+        animating = false;
+        resizeSvg(currentState.width, currentState.height);
+        render();
+        const st = result.stats;
+        statusText.innerHTML =
+          `Solved in <span class="val">${st.steps}</span> steps\n` +
+          `Cost: <span class="val">${st.cost}</span>\n` +
+          `Nodes expanded: <span class="val">${st.nodes_expanded}</span>\n` +
+          `Time: <span class="val">${st.time}s</span>`;
+        updatePlaybackUI();
+        startPlayback();
+      } else {
+        path = [];
+        updatePlaybackUI();
+        statusText.innerHTML =
+          `No solution found\n` +
+          `Nodes expanded: <span class="val">${result.nodes_expanded||'?'}</span>\n` +
+          `Time: <span class="val">${result.time||'?'}s</span>`;
+      }
+    } catch (e) {
+      statusText.classList.remove('thinking');
+      statusText.textContent = 'Error: ' + e.message;
+    }
+    solveBtn.disabled = false;
+  });
+
+  resetBtn.addEventListener('click', resetProblem);
+  problemSelect.addEventListener('change', resetProblem);
+
+  async function loadProblems() {
+    problems = await apiGet('/api/problems');
+    problemSelect.innerHTML = '';
+    for (const p of problems) {
+      const opt = document.createElement('option');
+      opt.value = p.index;
+      opt.textContent = `#${p.index}  ${p.width}\u00d7${p.height}  ${p.robots}R ${p.pods}P`;
+      problemSelect.appendChild(opt);
+    }
+    await resetProblem();
+  }
+
+  async function resetProblem() {
+    stopPlayback();
+    path = [];
+    currentStep = 0;
+    trailPositions = [];
+    const idx = parseInt(problemSelect.value) || 0;
+    const state = await apiPost('/api/reset', {problem: idx});
+    currentState = state;
+    prevState = null;
+    animating = false;
+    resizeSvg(state.width, state.height);
+    render();
+    updatePlaybackUI();
+    statusText.textContent = 'Ready';
+    statusText.classList.remove('thinking');
+  }
+
+  async function init() {
+    try { await loadProblems(); }
+    catch (e) { statusText.textContent = 'Connection failed. Is server running?'; }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
