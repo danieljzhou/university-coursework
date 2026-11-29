@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Los Alamos Chess — CSC384</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #fafafa;
+  color: #111;
+  font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 28px 16px;
+}
+
+.header { text-align: center; margin-bottom: 24px; }
+.header .tag { font-size: 10px; letter-spacing: 3px; color: #999; font-weight: 500; }
+.header h1 { font-size: 20px; font-weight: 700; letter-spacing: 1px; margin-top: 4px; }
+
+.main { display: flex; gap: 20px; align-items: flex-start; max-width: 720px; width: 100%; }
+
+.board-area { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+
+/* Board */
+.board-wrapper {
+  display: flex;
+  gap: 0;
+  align-items: stretch;
+}
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(6, 72px);
+  grid-template-rows: repeat(6, 72px);
+  gap: 0;
+  border: 1px solid #ccc;
+}
+
+.cell {
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.6rem;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.1s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cell.light { background: #fff; }
+.cell.dark  { background: #ccc; }
+
+/* Pieces */
+.cell .piece-white {
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  line-height: 1;
+}
+.cell .piece-black {
+  color: #1a1a1a;
+  line-height: 1;
+}
+
+/* Selected square */
+.cell.selected {
+  outline: 2px solid #111;
+  outline-offset: -2px;
+}
+
+/* Valid move dot */
+.cell.valid-move::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+/* Valid capture — ring around the piece */
+.cell.valid-capture {
+  outline: 3px solid rgba(0, 0, 0, 0.3);
+  outline-offset: -3px;
+}
+
+/* Check — red tint */
+.cell.in-check {
+  background: rgba(220, 60, 60, 0.18) !important;
+  outline: 2px solid #c44;
+  outline-offset: -2px;
+}
+
+/* Last move highlight */
+.cell.last-from, .cell.last-to {
+  background-image: linear-gradient(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.06));
+}
+
+/* Rank/file labels */
+.rank-labels {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  padding-right: 6px;
+}
+
+.rank-labels span {
+  height: 72px;
+  display: flex;
+  align-items: center;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: #999;
+}
+
+.file-labels {
+  display: flex;
+  justify-content: space-around;
+  padding-top: 4px;
+  padding-left: 22px;
+}
+
+.file-labels span {
+  width: 72px;
+  text-align: center;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: #999;
+}
+
+/* Status + score */
+#status {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: #666;
+  margin-top: 12px;
+  min-height: 1.4em;
+  text-align: center;
+}
+
+#score-bar {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: #aaa;
+  margin-top: 4px;
+  text-align: center;
+  letter-spacing: 0.5px;
+}
+
+/* Panel */
+.panel {
+  width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.panel-section {
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 14px;
+}
+
+.panel-section h2 {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: #999;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  border-bottom: 1px solid #f0f0f0;
+  padding-bottom: 6px;
+}
+
+label {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: #666;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+select, button {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  background: #fafafa;
+  color: #111;
+  border: 1px solid #ddd;
+  padding: 5px 8px;
+  outline: none;
+  width: 100%;
+  border-radius: 2px;
+}
+
+select:hover, button:hover { border-color: #999; }
+select:focus { border-color: #111; }
+
+button.primary { background: #111; color: #fff; border-color: #111; cursor: pointer; }
+button.primary:hover { background: #333; }
+button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.btn-row { display: flex; gap: 6px; margin-top: 4px; }
+.btn-row button { flex: 1; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; }
+
+.status-line {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: #666;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.status-line .val { color: #111; font-weight: 500; }
+
+/* Thinking indicator */
+.thinking { animation: blink 0.8s step-end infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+
+.legend {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: #aaa;
+  text-align: center;
+  margin-top: 20px;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="tag">CSC384 — ADVERSARIAL SEARCH</div>
+  <h1>LOS ALAMOS CHESS</h1>
+</div>
+
+<div class="main">
+  <div class="board-area">
+    <div class="board-wrapper">
+      <div class="rank-labels" id="rank-labels"></div>
+      <div id="board"></div>
+    </div>
+    <div class="file-labels" id="file-labels"></div>
+    <div id="status">Initializing...</div>
+    <div id="score-bar">WHITE 0 : 0 BLACK</div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-section">
+      <h2>Configuration</h2>
+      <label>Mode
+        <select id="mode-select">
+          <option value="human_vs_ai">Human vs AI</option>
+          <option value="human_vs_human">Human vs Human</option>
+          <option value="ai_vs_ai">AI vs AI</option>
+        </select>
+      </label>
+      <label>Depth
+        <select id="depth-select">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4" selected>4</option>
+          <option value="5">5</option>
+          <option value="6">6</option>
+        </select>
+      </label>
+      <div class="btn-row">
+        <button class="primary" id="new-game-btn">New Game</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h2>Status</h2>
+      <div class="status-line" id="status-detail">Ready</div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">Los Alamos Chess (1956) — the first game played by a computer against a human</div>
+
+<script>
+(function() {
+  const PIECE_UNICODE = {
+     1: '\u2659',
+     2: '\u2656',
+     3: '\u2658',
+     4: '\u2655',
+     5: '\u2654',
+    '-1': '\u265F',
+    '-2': '\u265C',
+    '-3': '\u265E',
+    '-4': '\u265B',
+    '-5': '\u265A',
+  };
+
+  const PIECE_NAMES = {
+    1: 'P', 2: 'R', 3: 'N', 4: 'Q', 5: 'K',
+  };
+
+  const FILES = ['a','b','c','d','e','f'];
+
+  let state = null;
+  let selectedCell = null;
+  let validMoves = [];
+  let lastMove = null;
+  let locked = false;
+  let gameMode = 'human_vs_ai';
+  let gameDepth = 4;
+
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const statusDetail = document.getElementById('status-detail');
+  const scoreEl = document.getElementById('score-bar');
+  const modeSelect = document.getElementById('mode-select');
+  const depthSelect = document.getElementById('depth-select');
+  const newGameBtn = document.getElementById('new-game-btn');
+  const rankLabelsEl = document.getElementById('rank-labels');
+  const fileLabelsEl = document.getElementById('file-labels');
+
+  for (let r = 0; r < 6; r++) {
+    const s = document.createElement('span');
+    s.textContent = String(6 - r);
+    rankLabelsEl.appendChild(s);
+  }
+  for (let c = 0; c < 6; c++) {
+    const s = document.createElement('span');
+    s.textContent = FILES[c];
+    fileLabelsEl.appendChild(s);
+  }
+
+  function coordToAlg(r, c) {
+    return FILES[c] + (6 - r);
+  }
+
+  function moveToAlg(fr, fc, tr, tc, board) {
+    const piece = board ? board[fr][fc] : 0;
+    const pt = Math.abs(piece);
+    const name = PIECE_NAMES[pt] || '?';
+    return name + coordToAlg(tr, tc);
+  }
+
+  async function apiGet(url) {
+    const resp = await fetch(url);
+    return resp.json();
+  }
+
+  async function apiPost(url, body) {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+    return resp.json();
+  }
+
+  async function fetchState() {
+    state = await apiGet('/api/state');
+    return state;
+  }
+
+  function renderBoard() {
+    if (!state) return;
+    boardEl.innerHTML = '';
+    const board = state.board;
+    const inCheck = state.in_check || false;
+    const currentPlayer = state.current_player;
+
+    let kingPos = null;
+    if (inCheck) {
+      const kingVal = currentPlayer === 1 ? 5 : -5;
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 6; c++) {
+          if (board[r][c] === kingVal) { kingPos = [r, c]; break; }
+        }
+        if (kingPos) break;
+      }
+    }
+
+    const validTargets = new Set();
+    const validCaptures = new Set();
+    if (selectedCell) {
+      for (const m of validMoves) {
+        const key = m[2] + ',' + m[3];
+        if (board[m[2]][m[3]] !== 0) {
+          validCaptures.add(key);
+        } else {
+          validTargets.add(key);
+        }
+      }
+    }
+
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 6; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+
+        if (selectedCell && selectedCell.r === r && selectedCell.c === c) {
+          cell.classList.add('selected');
+        }
+
+        const key = r + ',' + c;
+        if (validTargets.has(key)) {
+          cell.classList.add('valid-move');
+        }
+        if (validCaptures.has(key)) {
+          cell.classList.add('valid-capture');
+        }
+
+        if (kingPos && kingPos[0] === r && kingPos[1] === c) {
+          cell.classList.add('in-check');
+        }
+
+        if (lastMove) {
+          if (lastMove.from[0] === r && lastMove.from[1] === c) cell.classList.add('last-from');
+          if (lastMove.to[0] === r && lastMove.to[1] === c) cell.classList.add('last-to');
+        }
+
+        const piece = board[r][c];
+        if (piece !== 0) {
+          const span = document.createElement('span');
+          span.textContent = PIECE_UNICODE[String(piece)] || '?';
+          span.className = piece > 0 ? 'piece-white' : 'piece-black';
+          cell.appendChild(span);
+        }
+
+        cell.addEventListener('click', () => onCellClick(r, c));
+        boardEl.appendChild(cell);
+      }
+    }
+  }
+
+  function renderStatus() {
+    if (!state) return;
+    const s = state.status;
+    const cp = state.current_player === 1 ? 'White' : 'Black';
+
+    if (s === 'checkmate') {
+      const winner = state.current_player === 1 ? 'Black' : 'White';
+      statusEl.textContent = 'Checkmate. ' + winner + ' wins.';
+      statusDetail.textContent = 'Game over';
+    } else if (s === 'stalemate') {
+      statusEl.textContent = 'Stalemate. Draw.';
+      statusDetail.textContent = 'Game over';
+    } else if (s === 'draw_repetition') {
+      statusEl.textContent = 'Draw. Threefold repetition.';
+      statusDetail.textContent = 'Game over';
+    } else if (s === 'draw_moves') {
+      statusEl.textContent = 'Draw. Move limit reached.';
+      statusDetail.textContent = 'Game over';
+    } else if (state.in_check) {
+      statusEl.textContent = cp + ' to move. Check!';
+      statusDetail.textContent = 'In check';
+    } else {
+      statusEl.textContent = cp + ' to move';
+      statusDetail.textContent = 'Playing';
+    }
+
+    statusEl.classList.remove('thinking');
+
+    const ws = state.scores ? state.scores[0] : 0;
+    const bs = state.scores ? state.scores[1] : 0;
+    scoreEl.textContent = 'WHITE ' + ws + ' : ' + bs + ' BLACK';
+  }
+
+  function setThinking(msg) {
+    statusEl.textContent = msg;
+    statusEl.classList.add('thinking');
+    statusDetail.textContent = 'Thinking\u2026';
+    statusDetail.classList.add('thinking');
+  }
+
+  function isGameOver() {
+    return state && (state.status === 'checkmate' || state.status === 'stalemate' || state.status === 'draw_repetition' || state.status === 'draw_moves');
+  }
+
+  function isHumanTurn() {
+    if (isGameOver()) return false;
+    if (gameMode === 'human_vs_human') return true;
+    if (gameMode === 'human_vs_ai') return state.current_player === 1;
+    return false;
+  }
+
+  function clearSelection() {
+    selectedCell = null;
+    validMoves = [];
+  }
+
+  async function onCellClick(r, c) {
+    if (locked || !state || isGameOver() || !isHumanTurn()) return;
+
+    const board = state.board;
+
+    if (selectedCell) {
+      const move = validMoves.find(m => m[2] === r && m[3] === c);
+      if (move) {
+        await executeHumanMove(move);
+        return;
+      }
+    }
+
+    const piece = board[r][c];
+    const isOwn = (state.current_player === 1 && piece > 0) ||
+                  (state.current_player === 2 && piece < 0);
+
+    if (isOwn) {
+      const pieceMoves = (state.legal_moves || []).filter(m => m[0] === r && m[1] === c);
+      if (pieceMoves.length > 0) {
+        selectedCell = {r, c};
+        validMoves = pieceMoves;
+      } else {
+        clearSelection();
+      }
+    } else {
+      clearSelection();
+    }
+
+    renderBoard();
+  }
+
+  async function executeHumanMove(move) {
+    locked = true;
+    clearSelection();
+
+    setThinking('Transmitting move\u2026');
+
+    try {
+      const result = await apiPost('/api/move', {move: move});
+      state = result;
+      lastMove = {from: [move[0], move[1]], to: [move[2], move[3]]};
+
+      renderBoard();
+      renderStatus();
+
+      if (!isGameOver() && !isHumanTurn()) {
+        await triggerAiMove();
+      }
+    } catch (e) {
+      statusEl.textContent = 'Error: ' + e.message;
+      statusEl.classList.remove('thinking');
+    }
+
+    locked = false;
+  }
+
+  async function triggerAiMove() {
+    if (isGameOver()) return;
+
+    setThinking('Analyzing\u2026 depth ' + gameDepth);
+    renderBoard();
+
+    try {
+      const result = await apiPost('/api/ai_move', {});
+      state = result;
+
+      if (state.last_move) {
+        const lm = state.last_move;
+        lastMove = {from: [lm[0], lm[1]], to: [lm[2], lm[3]]};
+      }
+
+      renderBoard();
+      renderStatus();
+
+      if (gameMode === 'ai_vs_ai' && !isGameOver()) {
+        await new Promise(resolve => setTimeout(resolve, 400));
+        await triggerAiMove();
+      }
+    } catch (e) {
+      statusEl.textContent = 'AI error: ' + e.message;
+      statusEl.classList.remove('thinking');
+    }
+  }
+
+  newGameBtn.addEventListener('click', async () => {
+    gameMode = modeSelect.value;
+    gameDepth = parseInt(depthSelect.value);
+    locked = true;
+    clearSelection();
+    lastMove = null;
+    statusEl.textContent = 'Initializing\u2026';
+    statusEl.classList.remove('thinking');
+    statusDetail.textContent = 'Starting new game';
+
+    try {
+      state = await apiPost('/api/new_game', {mode: gameMode, depth: gameDepth});
+      renderBoard();
+      renderStatus();
+
+      if (!isGameOver() && !isHumanTurn()) {
+        await triggerAiMove();
+      }
+    } catch (e) {
+      statusEl.textContent = 'Error: ' + e.message;
+    }
+
+    locked = false;
+  });
+
+  async function init() {
+    try {
+      state = await fetchState();
+      gameMode = state.mode || 'human_vs_ai';
+      gameDepth = state.depth || 4;
+      modeSelect.value = gameMode;
+      depthSelect.value = String(gameDepth);
+      renderBoard();
+      renderStatus();
+
+      if (!isGameOver() && !isHumanTurn()) {
+        locked = true;
+        await triggerAiMove();
+        locked = false;
+      }
+    } catch (e) {
+      statusEl.textContent = 'Connection failed. Is server running?';
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

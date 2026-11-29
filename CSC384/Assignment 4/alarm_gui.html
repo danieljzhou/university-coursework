@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALARM Network — CSC384</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/cytoscape@3.30.4/dist/cytoscape.min.js"></script>
+<script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
+<script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #fafafa;
+  color: #111;
+  font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 28px 16px;
+}
+
+.header { text-align: center; margin-bottom: 24px; }
+.header .tag { font-size: 10px; letter-spacing: 3px; color: #999; font-weight: 500; }
+.header h1 { font-size: 20px; font-weight: 700; letter-spacing: 1px; margin-top: 4px; }
+
+.main { display: flex; gap: 20px; align-items: flex-start; max-width: 960px; width: 100%; }
+
+.monitor-area { flex: 1; min-width: 0; }
+
+/* ── Monitor grid ── */
+.monitor-section-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: #999;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  margin-top: 16px;
+}
+
+.monitor-section-label:first-child { margin-top: 0; }
+
+.monitor-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.monitor-card {
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.monitor-card.has-value { border-color: #111; }
+
+.monitor-card .card-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  font-weight: 500;
+  color: #999;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.monitor-card .card-desc {
+  font-size: 9px;
+  color: #bbb;
+  line-height: 1.3;
+}
+
+.monitor-card select {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  background: #fafafa;
+  color: #111;
+  border: 1px solid #ddd;
+  padding: 3px 6px;
+  outline: none;
+  width: 100%;
+  border-radius: 2px;
+}
+
+.monitor-card select:hover { border-color: #999; }
+.monitor-card select:focus { border-color: #111; }
+
+/* ── DAG toggle ── */
+.dag-toggle {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dag-toggle button {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: #999;
+  background: none;
+  border: 1px solid #ddd;
+  padding: 4px 10px;
+  border-radius: 2px;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+}
+
+.dag-toggle button:hover { border-color: #999; color: #111; }
+.dag-toggle button.active { border-color: #111; color: #111; background: #f0f0f0; }
+
+.dag-container {
+  margin-top: 10px;
+  display: none;
+}
+
+.dag-container.visible { display: block; }
+
+#cy {
+  width: 100%;
+  height: 420px;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+}
+
+.dag-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 6px;
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  color: #999;
+}
+
+.dag-legend-item { display: flex; align-items: center; gap: 4px; }
+.dag-legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+/* ── Panel ── */
+.panel {
+  width: 220px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.panel-section {
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 14px;
+}
+
+.panel-section h2 {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: #999;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  border-bottom: 1px solid #f0f0f0;
+  padding-bottom: 6px;
+}
+
+label {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: #666;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+.panel select {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  background: #fafafa;
+  color: #111;
+  border: 1px solid #ddd;
+  padding: 5px 8px;
+  outline: none;
+  width: 100%;
+  border-radius: 2px;
+}
+
+.panel select:hover { border-color: #999; }
+.panel select:focus { border-color: #111; }
+
+button { font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500; }
+button.primary { background: #111; color: #fff; border: 1px solid #111; padding: 5px 8px; cursor: pointer; width: 100%; border-radius: 2px; }
+button.primary:hover { background: #333; }
+button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.btn-row { display: flex; gap: 6px; margin-top: 4px; }
+.btn-row button {
+  flex: 1; cursor: pointer; text-transform: uppercase; letter-spacing: 1px;
+  padding: 5px 8px; border: 1px solid #ddd; background: #fafafa; color: #111; border-radius: 2px;
+}
+
+/* ── Results ── */
+.result-bars { display: flex; flex-direction: column; gap: 6px; }
+
+.result-row { display: flex; align-items: center; gap: 6px; }
+
+.result-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: #666;
+  width: 55px;
+  text-align: right;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-bar-bg {
+  flex: 1;
+  height: 16px;
+  background: #f0f0f0;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.result-bar-fill {
+  height: 100%;
+  background: #111;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.result-prob {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: #111;
+  font-weight: 500;
+  width: 42px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.status-line {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: #666;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.status-line .val { color: #111; font-weight: 500; }
+
+.scenario-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 5px 8px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: #666;
+  background: #fafafa;
+  border: 1px solid #e0e0e0;
+  border-radius: 2px;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+
+.scenario-btn:hover { border-color: #999; color: #111; }
+.scenario-btn:last-child { margin-bottom: 0; }
+
+.thinking { animation: blink 0.8s step-end infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
+
+.footer-legend {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: #aaa;
+  text-align: center;
+  margin-top: 20px;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="tag">CSC384 — PROBABILISTIC INFERENCE</div>
+  <h1>ALARM NETWORK</h1>
+</div>
+
+<div class="main">
+  <div class="monitor-area">
+    <div class="monitor-section-label">Patient monitor — set observed readings</div>
+    <div class="monitor-grid" id="monitor-grid"></div>
+
+    <div class="dag-toggle">
+      <button id="dag-toggle-btn">Show network graph</button>
+    </div>
+    <div class="dag-container" id="dag-container">
+      <div id="cy"></div>
+      <div class="dag-legend">
+        <div class="dag-legend-item"><div class="dag-legend-dot" style="background:#c66"></div> Root cause</div>
+        <div class="dag-legend-item"><div class="dag-legend-dot" style="background:#68a"></div> Intermediate</div>
+        <div class="dag-legend-item"><div class="dag-legend-dot" style="background:#5a8"></div> Observable</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-section">
+      <h2>Diagnosis</h2>
+      <label>Single query
+        <select id="query-select"></select>
+      </label>
+      <div class="btn-row">
+        <button class="primary" id="run-btn">Run VE</button>
+        <button id="clear-btn">Clear</button>
+      </div>
+      <div style="margin-top:8px">
+        <button class="primary" id="diagnose-all-btn" style="background:#444;border-color:#444">Diagnose all</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h2>Result</h2>
+      <div id="result-area">
+        <div class="status-line">Set readings and click Run VE</div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <h2>Scenarios</h2>
+      <div id="scenarios-area"></div>
+    </div>
+  </div>
+</div>
+
+<div class="footer-legend">ALARM (Beinlich et al., 1989) — ICU patient monitoring during anesthesia — 37 variables, 46 edges</div>
+
+<script>
+(function() {
+  const COLORS = { root: '#c66', intermediate: '#68a', observable: '#5a8' };
+
+  const MONITOR_DESCRIPTIONS = {
+    'BP': 'Blood pressure',
+    'SAO2': 'Oxygen saturation',
+    'HREKG': 'Heart rate (EKG)',
+    'HRSAT': 'Heart rate (pulse ox)',
+    'HRBP': 'Heart rate (BP cuff)',
+    'CVP': 'Central venous pressure',
+    'PCWP': 'Pulmonary wedge pressure',
+    'PAP': 'Pulmonary artery pressure',
+    'EXPCO2': 'Expired CO2',
+    'MINVOL': 'Minute volume',
+    'PRESS': 'Airway pressure',
+    'HISTORY': 'History of LV failure',
+  };
+
+  let networkData = null;
+  let cy = null;
+  let dagVisible = false;
+  let evidenceMap = {};
+
+  async function apiGet(url) { return (await fetch(url)).json(); }
+  async function apiPost(url, body) {
+    return (await fetch(url, {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body),
+    })).json();
+  }
+
+  function getVar(name) {
+    return networkData.variables.find(v => v.name === name);
+  }
+
+  // ── Monitor cards ──
+
+  function buildMonitorGrid() {
+    const grid = document.getElementById('monitor-grid');
+    grid.innerHTML = '';
+
+    const observables = networkData.variables.filter(v => v.category === 'observable');
+
+    for (const v of observables) {
+      const card = document.createElement('div');
+      card.className = 'monitor-card';
+      card.id = 'card-' + v.name;
+
+      const label = document.createElement('div');
+      label.className = 'card-label';
+      label.textContent = v.label;
+
+      const desc = document.createElement('div');
+      desc.className = 'card-desc';
+      desc.textContent = MONITOR_DESCRIPTIONS[v.name] || '';
+
+      const sel = document.createElement('select');
+      sel.id = 'monitor-' + v.name;
+
+      const emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.textContent = '\u2014';
+      sel.appendChild(emptyOpt);
+
+      for (const d of v.domain) {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = d;
+        sel.appendChild(opt);
+      }
+
+      sel.addEventListener('change', () => {
+        if (sel.value) {
+          evidenceMap[v.name] = sel.value;
+          card.classList.add('has-value');
+        } else {
+          delete evidenceMap[v.name];
+          card.classList.remove('has-value');
+        }
+        updateDagStyles();
+      });
+
+      card.appendChild(label);
+      card.appendChild(desc);
+      card.appendChild(sel);
+      grid.appendChild(card);
+    }
+  }
+
+  function syncMonitorCards() {
+    const observables = networkData.variables.filter(v => v.category === 'observable');
+    for (const v of observables) {
+      const sel = document.getElementById('monitor-' + v.name);
+      const card = document.getElementById('card-' + v.name);
+      if (!sel) continue;
+      if (v.name in evidenceMap) {
+        sel.value = evidenceMap[v.name];
+        card.classList.add('has-value');
+      } else {
+        sel.value = '';
+        card.classList.remove('has-value');
+      }
+    }
+  }
+
+  // ── DAG ──
+
+  function initDag() {
+    if (cy) return; // already initialized
+
+    const elements = [];
+    for (const v of networkData.variables) {
+      elements.push({
+        data: { id: v.name, label: v.label, category: v.category, color: COLORS[v.category] },
+      });
+    }
+    for (const e of networkData.edges) {
+      elements.push({ data: { source: e.source, target: e.target } });
+    }
+
+    cy = cytoscape({
+      container: document.getElementById('cy'),
+      elements: elements,
+      style: [
+        {
+          selector: 'node',
+          style: {
+            'label': 'data(label)',
+            'background-color': 'data(color)',
+            'color': '#333',
+            'font-size': '8px',
+            'font-family': "'DM Mono', monospace",
+            'text-valign': 'bottom',
+            'text-margin-y': 4,
+            'width': 18,
+            'height': 18,
+            'border-width': 0,
+            'border-color': '#111',
+          },
+        },
+        {
+          selector: 'edge',
+          style: {
+            'width': 1,
+            'line-color': '#ccc',
+            'target-arrow-color': '#ccc',
+            'target-arrow-shape': 'triangle',
+            'arrow-scale': 0.5,
+            'curve-style': 'bezier',
+          },
+        },
+        {
+          selector: 'node.query-node',
+          style: { 'border-width': 3, 'border-color': '#111', 'width': 24, 'height': 24 },
+        },
+        {
+          selector: 'node.evidence-node',
+          style: { 'border-width': 3, 'border-color': '#e8a735', 'background-color': '#e8a735' },
+        },
+      ],
+      layout: {
+        name: 'dagre',
+        rankDir: 'TB',
+        nodeSep: 25,
+        rankSep: 50,
+        edgeSep: 8,
+        padding: 15,
+      },
+      userZoomingEnabled: true,
+      userPanningEnabled: true,
+      boxSelectionEnabled: false,
+    });
+  }
+
+  function updateDagStyles() {
+    if (!cy) return;
+    const queryVar = document.getElementById('query-select').value;
+
+    cy.nodes().forEach(n => {
+      n.removeClass('query-node evidence-node');
+      const v = getVar(n.id());
+      n.style('label', v.label);
+      n.style('background-color', COLORS[v.category]);
+    });
+
+    if (queryVar) {
+      const qn = cy.getElementById(queryVar);
+      if (qn.length) qn.addClass('query-node');
+    }
+
+    for (const [name, val] of Object.entries(evidenceMap)) {
+      const en = cy.getElementById(name);
+      if (en.length) {
+        en.addClass('evidence-node');
+        const v = getVar(name);
+        en.style('label', v.label + '=' + val);
+      }
+    }
+  }
+
+  // ── Query ──
+
+  async function runQuery() {
+    const queryVar = document.getElementById('query-select').value;
+    if (!queryVar) return;
+
+    const resultArea = document.getElementById('result-area');
+    resultArea.innerHTML = '<div class="status-line thinking">Running VE\u2026</div>';
+
+    const result = await apiPost('/api/query', { query: queryVar, evidence: evidenceMap });
+
+    if (result.error) {
+      resultArea.innerHTML = `<div class="status-line">${result.error}</div>`;
+      return;
+    }
+
+    let html = '<div class="result-bars">';
+    for (const r of result.result) {
+      const pct = (r.prob * 100).toFixed(1);
+      html += `<div class="result-row">
+        <span class="result-label">${r.value}</span>
+        <div class="result-bar-bg"><div class="result-bar-fill" style="width:${pct}%"></div></div>
+        <span class="result-prob">${pct}%</span>
+      </div>`;
+    }
+    html += '</div>';
+    html += `<div class="status-line" style="margin-top:8px">Time: <span class="val">${result.time}s</span></div>`;
+
+    // Show evidence summary
+    const evKeys = Object.keys(evidenceMap);
+    if (evKeys.length > 0) {
+      const evStr = evKeys.map(k => {
+        const v = getVar(k);
+        return v.label + '=' + evidenceMap[k];
+      }).join(', ');
+      html += `<div class="status-line">Evidence: <span class="val">${evStr}</span></div>`;
+    } else {
+      html += `<div class="status-line">No evidence (prior)</div>`;
+    }
+
+    resultArea.innerHTML = html;
+  }
+
+  function clearAll() {
+    evidenceMap = {};
+    syncMonitorCards();
+    updateDagStyles();
+    document.getElementById('result-area').innerHTML =
+      '<div class="status-line">Set readings and click Run VE</div>';
+  }
+
+  async function diagnoseAll() {
+    const resultArea = document.getElementById('result-area');
+    resultArea.innerHTML = '<div class="status-line thinking">Running VE for all root causes\u2026</div>';
+
+    const result = await apiPost('/api/diagnose_all', { evidence: evidenceMap });
+
+    if (result.error) {
+      resultArea.innerHTML = `<div class="status-line">${result.error}</div>`;
+      return;
+    }
+
+    let html = '<div class="result-bars">';
+    for (const d of result.diagnoses) {
+      const pct = (d.prob * 100).toFixed(1);
+      const suffix = d.binary ? '' : ' (' + d.value + ')';
+      html += `<div class="result-row">
+        <span class="result-label" title="${d.name}">${d.label}${suffix}</span>
+        <div class="result-bar-bg"><div class="result-bar-fill" style="width:${pct}%"></div></div>
+        <span class="result-prob">${pct}%</span>
+      </div>`;
+    }
+    html += '</div>';
+    html += `<div class="status-line" style="margin-top:8px">Time: <span class="val">${result.time}s</span> (${result.diagnoses.length} queries)</div>`;
+
+    const evKeys = Object.keys(evidenceMap);
+    if (evKeys.length > 0) {
+      const evStr = evKeys.map(k => {
+        const v = getVar(k);
+        return v.label + '=' + evidenceMap[k];
+      }).join(', ');
+      html += `<div class="status-line">Evidence: <span class="val">${evStr}</span></div>`;
+    } else {
+      html += `<div class="status-line">No evidence (priors)</div>`;
+    }
+
+    resultArea.innerHTML = html;
+  }
+
+  function loadScenario(scenario) {
+    evidenceMap = {};
+    for (const [k, v] of Object.entries(scenario.evidence)) {
+      evidenceMap[k] = v;
+    }
+    document.getElementById('query-select').value = scenario.query;
+    syncMonitorCards();
+    updateDagStyles();
+    diagnoseAll();
+  }
+
+  // ── Init ──
+
+  async function init() {
+    try {
+      networkData = await apiGet('/api/network');
+    } catch (e) {
+      document.getElementById('result-area').innerHTML =
+        '<div class="status-line">Connection failed. Is server running?</div>';
+      return;
+    }
+
+    // Build monitor grid
+    buildMonitorGrid();
+
+    // Populate query dropdown (root causes first, then intermediate)
+    const querySelect = document.getElementById('query-select');
+    const roots = networkData.variables.filter(v => v.category === 'root');
+    const intermediates = networkData.variables.filter(v => v.category === 'intermediate');
+
+    for (const v of roots) {
+      const opt = document.createElement('option');
+      opt.value = v.name;
+      opt.textContent = v.label + ' (root)';
+      querySelect.appendChild(opt);
+    }
+    for (const v of intermediates) {
+      const opt = document.createElement('option');
+      opt.value = v.name;
+      opt.textContent = v.label + ' (intermediate)';
+      querySelect.appendChild(opt);
+    }
+
+    querySelect.value = 'ANAPHYLAXIS';
+    querySelect.addEventListener('change', () => updateDagStyles());
+
+    // Scenarios
+    const scenariosArea = document.getElementById('scenarios-area');
+    for (const s of networkData.scenarios) {
+      const btn = document.createElement('button');
+      btn.className = 'scenario-btn';
+      btn.textContent = s.name;
+      btn.addEventListener('click', () => loadScenario(s));
+      scenariosArea.appendChild(btn);
+    }
+
+    // Buttons
+    document.getElementById('run-btn').addEventListener('click', runQuery);
+    document.getElementById('clear-btn').addEventListener('click', clearAll);
+    document.getElementById('diagnose-all-btn').addEventListener('click', diagnoseAll);
+
+    // DAG toggle
+    const dagBtn = document.getElementById('dag-toggle-btn');
+    const dagContainer = document.getElementById('dag-container');
+    dagBtn.addEventListener('click', () => {
+      dagVisible = !dagVisible;
+      dagContainer.classList.toggle('visible', dagVisible);
+      dagBtn.classList.toggle('active', dagVisible);
+      dagBtn.textContent = dagVisible ? 'Hide network graph' : 'Show network graph';
+      if (dagVisible && !cy) {
+        initDag();
+        updateDagStyles();
+      }
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
